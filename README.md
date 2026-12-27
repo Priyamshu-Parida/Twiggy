@@ -1,4 +1,7 @@
-# Twiggy Genie — local development
+# Twiggy Genie
+
+Live demo: https://twiggy-0t1v.onrender.com
+The free hosting sleeps when idle, so the first load can take about a minute.
 
 ## Requirements
 - Windows 10/11
@@ -45,7 +48,6 @@ SQLite is stored beside `core.py` as `twiggy.db` by default. Set `DB` to use ano
 ## Notes
 - The app uses the supplied 120-restaurant / 3,000-dish dataset unchanged. `track_order` accepts an order ID or, when omitted, returns the latest order for the authenticated user only.
 - `IGNORE_HOURS=1` is for automated tests only. Do not set it when testing normal restaurant opening-hour behaviour.
-- This is a development build, not yet a production deployment.
 
 ## Full regression suite
 `.\.venv\Scripts\python.exe tests\test_all.py` (or `run_smoke_tests.bat`) starts its own server on a free port with a temporary database. No Groq key is needed; the chat test uses a fake model.
