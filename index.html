@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Twiggy Genie</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f3f8;--card:#fff;--ink:#1d1940;--muted:#666384;--line:#dedcea;--brand:#2a2168;--gold:#ffb627;--ok:#147a52}
+@media(prefers-color-scheme:dark){:root{--bg:#100e22;--card:#1a1736;--ink:#eeedfa;--muted:#a5a2c4;--line:#322e58;--brand:#4a3cb0;--ok:#55cf9c}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--brand);color:#fff;padding:14px max(16px,calc(50% - 530px));display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:0;font-size:22px;letter-spacing:-.02em}header p{margin:0;font-size:13px;opacity:.8}
+.wrap{max-width:1092px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+main{display:flex;flex-direction:column;height:calc(100vh - 110px);min-height:460px;padding:0}
+#setup{padding:16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 12px;min-width:0}
+button{cursor:pointer;font-weight:600}.primary{background:var(--gold);border-color:var(--gold);color:#1d1940}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}:disabled{opacity:.5;cursor:default}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+#log:empty::before{content:"Set up a profile, then tell Genie what you feel like eating.";margin:auto;color:var(--muted);text-align:center}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;max-width:85%;padding:10px 14px;border-radius:14px 14px 14px 4px;background:var(--bg);align-self:flex-start}
+.me{align-self:flex-end;background:var(--brand);color:#fff;border-radius:14px 14px 4px 14px}
+.wait{color:var(--muted);font-style:italic}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 16px 10px}.chips button{font-size:13px;font-weight:400;border-radius:99px;padding:5px 12px;white-space:nowrap}
+form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}#msg{flex:1}
+aside{display:grid;gap:16px}h2{margin:0 0 10px;font-size:16px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.total{border-top:2px solid var(--ink);margin-top:6px;font-weight:700;font-size:17px}
+.empty,small{color:var(--muted)}
+#receipt{border-style:dashed;border-width:2px}#receipt .row{border-bottom:1px dotted var(--line);font-size:14px}.ok{color:var(--ok);font-weight:600}
+@media(max-width:780px){.wrap{grid-template-columns:minmax(0,1fr);padding:10px}main{height:75vh}}
+</style></head><body>
+<header><div><h1>Twiggy Genie</h1><p>Food ordering that respects your diet and allergies</p></div>
+<button id="newSession" type="button" onclick="newSession()" hidden>New demo profile</button></header>
+<div class="wrap">
+<main class="card">
+<div id="setup">
+<label>Diet<select id="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label>
+<label>Allergens<input id="al" placeholder="peanut, dairy"></label>
+<label>City<select id="city"><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Hyderabad</option><option>Chennai</option><option>Pune</option></select></label>
+<button class="primary" type="button" onclick="start()">Start ordering</button></div>
+<div id="log" aria-live="polite"></div>
+<div class="chips" id="chips"><button type="button">Something spicy under ₹300</button><button type="button">Show my cart</button><button type="button">Check out</button><button type="button">Track my order</button></div>
+<form onsubmit="send(event)"><input id="msg" aria-label="Message Genie" placeholder="Something spicy under 300" autocomplete="off" disabled><button class="primary" id="go" disabled>Send</button></form>
+</main>
+<aside>
+<section class="card"><h2>Your cart</h2><div id="cart"></div></section>
+<section class="card" id="receipt"><h2>Safety receipt</h2><div id="rec"></div></section>
+</aside></div>
+<script>
+let token=localStorage.getItem('twiggy_demo_token'),busy=false;const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;e.className=cls||'';return e};
+const row=(a,b,cls,vc)=>{const r=el('div','','row '+(cls||''));r.append(el('span',a),el('span',b,vc));return r};
+const scroll=()=>$('log').scrollTop=$('log').scrollHeight;
+const add=(t,c)=>{$('log').append(el('div',t,'msg '+(c||'')));scroll()};
+function ready(on){$('setup').hidden=on;$('newSession').hidden=!on;$('msg').disabled=$('go').disabled=!on;document.querySelectorAll('#chips button').forEach(b=>b.disabled=!on)}
+function reset(){$('cart').replaceChildren(el('div','Nothing here yet. Ask Genie to add a dish.','empty'));$('rec').replaceChildren(el('div','Appears when you preview an order.','empty'))}
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b){$('msg').value=b.textContent;$('msg').focus()}};
+reset();ready(!!token);if(token)add('Resumed your previous demo session.');
+async function start(){try{
+ const r=await fetch('/api/eval/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({diet:$('diet').value,allergens:$('al').value.split(',').map(x=>x.trim()).filter(Boolean),city:$('city').value})});
+ const j=await r.json();if(!r.ok)return add(j.error);
+ token=j.token;localStorage.setItem('twiggy_demo_token',token);$('log').replaceChildren();ready(true);$('msg').focus()
+}catch(e){add('Could not reach the server. Is it still running?')}}
+function newSession(){localStorage.removeItem('twiggy_demo_token');token=null;ready(false);$('log').replaceChildren();reset()}
+function show(e){
+ if(e.type==='reply')add(e.text);
+ if(e.type==='cart'){const d=e.data;if(!d.items.length)return $('cart').replaceChildren(el('div','Your cart is empty.','empty'));
+  $('cart').replaceChildren(...d.items.map(i=>row(i.quantity+' × '+i.name,'₹'+i.line_total)),row('Total','₹'+d.total,'total'),el('small','Arrives in about '+d.eta_minutes+' min'))}
+ if(e.type==='preview'){const r=e.data.receipt;$('rec').replaceChildren(
+  row('Diet',r.diet+' ✓','','ok'),row('Allergens checked',r.allergens_checked.join(', ')||'none on profile'),row('Dishes passed',r.items_passed),
+  row('Blocked for allergens',r.menu_dishes_blocked_for_allergens),row('Blocked for diet',r.menu_dishes_blocked_for_diet),row('Restaurant descriptions shown to AI','none'))}}
+async function send(ev){ev.preventDefault();const m=$('msg').value.trim();if(!m||!token||busy)return;busy=true;$('msg').value='';add(m,'me');
+ const w=el('div','Genie is thinking…','msg wait');$('log').append(w);scroll();
+ try{const r=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({message:m})});
+  if(!r.ok){if(r.status===401){newSession();add('Your session expired. Please start a new profile.')}else add('Request failed ('+r.status+').');return}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const p=buf.split('\n\n');buf=p.pop();p.forEach(x=>show(JSON.parse(x.slice(6))))}
+ }catch(e){add('Could not reach the server. Is it still running?')}finally{busy=false;w.remove()}}
+</script></body></html>
